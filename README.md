@@ -15,10 +15,11 @@ A web dashboard for a Bambu Lab A1 mini 3D printer that talks to it over your lo
 It needs the printer in LAN mode (recent firmware also needs Developer Mode). No Bambu account is used.
 
 ## Install and start
-Linux, Rust 1.97 or newer and a C compiler. The server uses Linux features (Unix sockets).
+Linux, git, Rust 1.97 or newer and a C compiler. The server uses Linux features (Unix sockets). Slicing, and the tests, also
+need `xvfb-run` (Debian/Ubuntu packages: `git`, `build-essential`, `xvfb`, `xauth`).
 
-1. Make your settings file: the lines are listed and explained in `.env.example`; `PRINTER_IP`, `PRINTER_SERIAL` and
-   `PRINTER_ACCESS_CODE` are required.
+1. Make your settings file: copy `.env.example` to `.env` in the repository folder and fill it in (every line is explained
+   there); `PRINTER_IP`, `PRINTER_SERIAL` and `PRINTER_ACCESS_CODE` are required.
 2. Build and start:
 
 ```sh
@@ -47,11 +48,11 @@ after a finished or failed print until you pass `--plate-clear`.
 
 ### Sensor boards
 `firmware/printercam` (ESP32-CAM with a light ring) and `firmware/roomsensor` (ESP32-C3 with a BME280) are Arduino
-sketches; wiring is described at the top of each. Fill in `secrets.h` as `secrets.h.example` shows.
+sketches (Arduino ESP32 core; libraries Adafruit NeoPixel and Adafruit BME280); wiring is described at the top of each. Fill in `secrets.h` as `secrets.h.example` shows.
 
 ## Tests
 The tests use a pretended printer, camera and slicer on your own computer. The Python ones need Python 3. Run them one
-after another, not side by side.
+after another, not side by side. They need no printer and no settings file, but `xvfb-run` must be installed.
 
 ```sh
 cargo test --release
