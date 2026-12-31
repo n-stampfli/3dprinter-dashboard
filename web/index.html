@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en" class="tone-warm"><head><meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="3D Printers"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#141512">
+<title>3D Printer Dashboard</title>
+<link rel="preload" href="/design/fonts/Sora-Light.otf" as="font" type="font/otf" crossorigin>
+<link rel="stylesheet" href="/design/tokens.css">
+<style>
+/* Design tokens: design/tokens.css. Warm tone, one glass window over a photo
+   (the last camera-AI picture of the printer; warm grey fallback until there is one). Loud colour: signal yellow. */
+:root{--loud:#f5e400;--loud-ink:#0a0b0d;--tile:rgba(255,255,255,.055)}
+body{margin:0;min-height:100dvh;color:var(--text);box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+a{color:var(--ice-text);text-decoration:none}a:hover{text-decoration:underline}
+.ic{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.grow{flex:1}
+.num{font-variant-numeric:tabular-nums}
+/* backdrop: the real printer picture, blurred, under a veil */
+.backdrop{position:fixed;inset:-40px;z-index:-2;background:linear-gradient(160deg,var(--warm-850),var(--warm-950))}
+.backdrop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.8) saturate(1.1);opacity:0;transition:opacity var(--d-scene) var(--ease)}
+.backdrop img.on{opacity:1}
+.veil{position:fixed;inset:0;z-index:-1;background:var(--veil);pointer-events:none}
+/* the one glass window */
+.win{max-width:1240px;margin:24px auto 48px;border-radius:var(--r-window);padding:6px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px}
+.rail{position:sticky;top:30px;align-self:start;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:var(--r-pill);background:var(--tile);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.rail a,.fbar a{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--text-2);transition:background-color var(--d-ui) var(--ease)}
+.rail a:hover,.fbar a:hover{background:rgba(255,255,255,.1);color:var(--text);text-decoration:none}
+.fbar{display:none}
+.main{min-width:0;display:flex;flex-direction:column;gap:6px}
+.top{display:flex;align-items:center;gap:16px;padding:10px 12px 10px 18px;min-height:56px}
+.top h1{font:600 var(--t-head)/var(--lh-head) var(--font-display);letter-spacing:var(--track-title)}
+#sline{color:var(--text-2);font-size:var(--t-small);min-width:0}
+#sline .due{color:var(--text)}
+.clock{font:300 var(--t-head)/1 var(--font-display);color:var(--text-2)}
+/* tiles: different objects, sized by their content */
+.board{display:grid;gap:6px;grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,3fr);
+  grid-template-areas:"print print room" "print print ai" "layout layout layout" "hist hist stats" "queue lib lib" "maint lib lib";align-items:start}
+.tile{background:var(--tile);box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:var(--r-tile);padding:16px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.t-print{grid-area:print;padding:20px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px 24px;align-items:start}
+.t-room{grid-area:room}.t-ai{grid-area:ai}.t-layout{grid-area:layout;padding:20px}.t-hist{grid-area:hist}.t-stats{grid-area:stats}
+.t-queue{grid-area:queue}.t-lib{grid-area:lib}.t-maint{grid-area:maint}
+.tile h2{font:600 var(--t-head)/var(--lh-head) var(--font-display);letter-spacing:var(--track-title)}
+.thead{display:flex;align-items:center;gap:12px;min-height:28px}.thead h2{flex:1;min-width:0}
+.small{font-size:var(--t-small);line-height:1.45;color:var(--text-2)}
+.label{font-size:var(--t-small);line-height:1.3;color:var(--text-2)}
+.meta{display:block}
+.inset{border-radius:var(--r-inner);background:rgba(0,0,0,.22);padding:12px 14px;font-size:14px;line-height:1.45;display:flex;gap:10px;align-items:flex-start}
+/* state: a dot with a word, never a fill */
+.st{display:inline-flex;align-items:center;gap:8px;font-size:var(--t-small);line-height:1.2;color:var(--text);white-space:nowrap}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--text-3);flex:none}
+.st.s-ok i{background:var(--ok)}.st.s-warn i{background:var(--warn)}.st.s-danger i{background:var(--danger)}.st.s-info i{background:var(--info)}
+.danger{color:var(--danger)}.warnc{color:var(--warn)}
+/* printer panel: the one huge thing is the finish time */
+#list{min-width:0;display:flex;flex-direction:column;gap:18px}
+.pstate{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pstate .who{font:600 15px/1.2 var(--font-display)}
+.when{display:flex;flex-direction:column;gap:6px}
+.mega-time{font:300 min(var(--t-mega),10vw)/.86 var(--font-display);letter-spacing:var(--track-display);font-variant-numeric:tabular-nums;margin-left:-.04em}
+.big-word{font:800 var(--t-display)/.95 var(--font-display);letter-spacing:var(--track-display)}
+.quiet{font-size:var(--t-body);color:var(--text-2)}
+.jobrow{display:flex;align-items:baseline;gap:16px;justify-content:space-between}
+.jobname{font:600 var(--t-head)/var(--lh-head) var(--font-display);letter-spacing:var(--track-title);overflow-wrap:anywhere}
+.pct{font:600 var(--t-head)/1 var(--font-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pct small{font:400 var(--t-small) var(--font-text);color:var(--text-2);margin-left:2px}
+.prog{height:10px;border-radius:var(--r-small);background:rgba(255,255,255,.08);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--loud);transform-origin:left;transition:transform var(--d-move) var(--ease)}
+.vals{display:flex;flex-wrap:wrap;gap:14px 32px;border-top:1px solid var(--line);padding-top:14px}
+.val{display:flex;flex-direction:column;gap:2px;min-width:0}
+.val b{font:600 var(--t-head)/1.1 var(--font-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.val b small{font:400 var(--t-small) var(--font-text);color:var(--text-2);margin-left:4px}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);vertical-align:0;margin-right:8px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* camera inside the printer panel */
+#camcard{display:flex;flex-direction:column;gap:10px;min-width:0}
+.frame{position:relative;aspect-ratio:1680/1080;background:rgba(0,0,0,.28);border-radius:var(--r-inner);overflow:hidden;display:grid;place-items:center;text-align:center;padding:16px}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.frame.r43{aspect-ratio:4/3}
+.ftag{position:absolute;left:10px;bottom:10px;z-index:1;padding:3px 10px;border-radius:var(--r-pill);background:rgba(10,11,13,.66);color:var(--text)}
+.lightrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lightrow .small{flex:1;min-width:160px}
+/* controls: rectangles; pills only for the rail and the bar */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-control);background:rgba(255,255,255,.08);color:var(--text);font:700 14px/1 var(--font-text);cursor:pointer;transition:background-color var(--d-ui) var(--ease)}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--loud);color:var(--loud-ink)}
+.btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}.btn.ghost:hover{background:rgba(255,255,255,.06)}
+.btn.icon{width:44px;padding:0}
+.btn.switch[aria-pressed="true"]{background:var(--cream);color:var(--cream-ink)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-control);background:rgba(0,0,0,.25);flex-wrap:wrap}
+.seg button{min-height:40px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--text-2);font:400 14px/1 var(--font-text);cursor:pointer;transition:background-color var(--d-ui) var(--ease)}
+.seg button[aria-pressed="true"]{background:rgba(255,255,255,.14);color:var(--text)}
+.inp{min-height:44px;box-sizing:border-box;padding:0 12px;border:0;border-radius:var(--r-control);background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px var(--line);color:var(--text);font:400 15px var(--font-text)}
+input[type=checkbox]{accent-color:var(--cream);width:18px;height:18px;margin:0}
+/* charts */
+.chartbox svg{display:block;width:100%;height:auto}
+.chartbox text{font-family:var(--font-mono);font-size:10px;fill:var(--text-2)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;line-height:16px;color:var(--text-2);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:2px;vertical-align:3px;margin-right:6px}
+/* print room */
+.rmain{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+.rval{display:flex;flex-direction:column;gap:2px}
+.rval b{font:600 var(--t-title)/1 var(--font-display);letter-spacing:var(--track-title);font-variant-numeric:tabular-nums}
+.rval b small{font:400 var(--t-small) var(--font-text);color:var(--text-2);margin-left:3px;letter-spacing:0}
+.rval.sm b{font-size:var(--t-head)}
+/* lists and tables: hairlines, no boxes */
+.list{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.row:last-child{border-bottom:0}
+.row .rt{flex:1;min-width:0}.row .rn{overflow-wrap:anywhere}.row .rd{font-size:var(--t-small);color:var(--text-2);font-variant-numeric:tabular-nums}
+.thumb{width:48px;height:48px;border-radius:var(--r-small);object-fit:cover;background:rgba(0,0,0,.28);flex:none}
+.rbtns{display:flex;gap:6px;flex:none;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:400;font-size:var(--t-small);color:var(--text-2);border-bottom:1px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line-soft);padding:10px;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:rgba(255,255,255,.04)}
+tr.sel td{background:rgba(255,255,255,.08)}
+th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
+.empty{color:var(--text-2);font-size:14px;line-height:1.5}
+.due{color:var(--danger)}
+/* queue: an order in time. Big ordinals, the running print first, when each one could be done */
+.qline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.qi{display:grid;grid-template-columns:56px 40px minmax(0,1fr);gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.qi:last-child{border-bottom:0}
+.qn{font:600 var(--t-title)/1 var(--font-display);letter-spacing:var(--track-title);font-variant-numeric:tabular-nums;color:var(--text-3)}
+.qi .thumb{width:40px;height:40px}
+.qi.qnext{grid-template-columns:56px 72px minmax(0,1fr)}.qi.qnext .thumb{width:72px;height:72px;border-radius:var(--r-inner)}
+.qi .rbtns{grid-column:3/-1;justify-content:flex-start;margin:0}.qi .qn,.qi .thumb{grid-row:1/3;align-self:start}
+.qi.qnext .qn{color:var(--text)}.qi.qnext .rn{font:600 17px/1.3 var(--font-display)}
+.qi.qnow{grid-template-columns:56px minmax(0,1fr)}.qi.qnow .qn{font:600 var(--t-small)/1 var(--font-text);letter-spacing:0;color:var(--text-2)}
+.qbar{height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 4px}
+.qbar i{display:block;height:100%;background:var(--loud);transform-origin:left;transition:transform var(--d-move) var(--ease)}
+.qwhen{font:400 var(--t-small)/1.4 var(--font-text);color:var(--text)}
+.qsum{display:flex;gap:24px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.qsum b{display:block;font:600 var(--t-head)/1.15 var(--font-display);font-variant-numeric:tabular-nums}
+/* library: a contact sheet of plate pictures, the picked one large with its details */
+.ldet{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:20px;align-items:start;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.ldet img{width:100%;aspect-ratio:1;border-radius:var(--r-inner);background:rgba(0,0,0,.28);object-fit:contain}
+.ldside{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ldname{font:600 var(--t-head)/var(--lh-head) var(--font-display);letter-spacing:var(--track-title);overflow-wrap:anywhere}
+.ldfacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px 20px;margin:0}
+.ldfacts dt{font-size:var(--t-small);color:var(--text-2)}.ldfacts dd{margin:0;font:600 17px/1.3 var(--font-display);font-variant-numeric:tabular-nums}
+.sheet{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 12px}
+.pic{display:flex;flex-direction:column;gap:6px;width:100%;padding:0;border:0;background:none;color:var(--text);text-align:left;cursor:pointer;font:400 var(--t-small)/1.3 var(--font-text)}
+.pic img{width:100%;aspect-ratio:1;border-radius:var(--r-inner);background:rgba(0,0,0,.28);object-fit:contain;transition:box-shadow var(--d-ui) var(--ease)}
+.pic:hover img{box-shadow:inset 0 0 0 1px var(--line),0 0 0 1px var(--line)}
+.pic[aria-pressed="true"] img{box-shadow:0 0 0 2px var(--cream)}
+.pic .cap{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* statistics: numbers on a rule */
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.nums div{border-top:1px solid var(--line);padding-top:8px}
+.nums b{display:block;font:600 var(--t-head)/1.15 var(--font-display);font-variant-numeric:tabular-nums}
+/* layout and print */
+.pgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+#bed{width:100%;aspect-ratio:4/3;display:block;background:rgba(0,0,0,.28);border-radius:var(--r-inner);touch-action:none;user-select:none;cursor:grab}
+.drop{display:flex;align-items:center;gap:12px;box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--r-inner);padding:14px 16px;color:var(--text-2);cursor:pointer;font-size:14px;line-height:1.45;transition:background-color var(--d-ui) var(--ease)}
+.drop:hover,.drop.over{background:rgba(255,255,255,.06);color:var(--text)}
+.drop b{color:var(--text)}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:var(--r-inner);background:rgba(0,0,0,.22);cursor:pointer;font-size:14px;line-height:20px;margin-bottom:4px}
+.lrow.on{box-shadow:inset 0 0 0 1px var(--ice)}
+.lrow .mt{color:var(--text-2);font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}
+.lside{display:flex;flex-direction:column;gap:12px;min-width:0}
+#prep{margin-top:4px;padding-top:20px;border-top:1px solid var(--line)}
+.prep{display:flex;gap:20px;flex-wrap:wrap}
+.prep img{width:220px;max-width:100%;height:auto;border-radius:var(--r-inner);background:rgba(0,0,0,.28);align-self:flex-start}
+.prep .side{flex:1;min-width:220px;display:flex;flex-direction:column;gap:12px}
+.facts{display:flex;gap:28px}
+.fact .v{font:600 var(--t-head)/1.2 var(--font-display);font-variant-numeric:tabular-nums}
+.plates{display:flex;flex-wrap:wrap;gap:6px}
+.opts{display:grid;gap:10px;font-size:14px}
+.opts label,.chk label{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:28px}
+.warn{color:var(--warn);font-size:var(--t-small);line-height:1.45}
+.msg{font-size:var(--t-small);line-height:1.45;color:var(--text-2);min-height:18px}
+.msg.bad{color:var(--danger)}
+.price{width:96px}
+/* dialogs and toasts: solid, over a scrim */
+dialog{border:0;color:var(--text);background:var(--surface);border-radius:var(--r-tile);box-shadow:inset 0 0 0 1px var(--line),0 24px 64px rgba(0,0,0,.5);padding:24px;margin:auto;width:min(440px,calc(100vw - 32px));box-sizing:border-box}
+dialog:not([open]){display:none}
+dialog[open]{display:flex;flex-direction:column;gap:16px;animation:rise var(--d-move) var(--ease)}
+dialog h3{font:600 var(--t-head)/var(--lh-head) var(--font-display);letter-spacing:var(--track-title)}
+dialog::backdrop{background:var(--scrim)}
+.drow{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.chk{display:flex;flex-direction:column;gap:12px;font-size:15px}
+#toasts{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:20;padding:0 16px}
+.toast{display:flex;align-items:center;gap:10px;background:var(--surface-3);color:var(--text);border-radius:var(--r-control);padding:12px 16px;font-size:14px;box-shadow:0 12px 32px rgba(0,0,0,.4);animation:rise var(--d-move) var(--ease)}
+.toast i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.toast.bad i{background:var(--danger)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.skel{background:rgba(255,255,255,.06);border-radius:var(--r-inner)}
+@media (max-width:1100px){
+  .board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"print print" "room ai" "layout layout" "hist hist" "queue queue" "lib lib" "stats maint"}
+}
+@media (max-width:900px){
+  .mega-time{font-size:var(--t-mega)}
+  .win{grid-template-columns:minmax(0,1fr);margin:8px 8px calc(96px + env(safe-area-inset-bottom,0px))}.rail{display:none}
+  .fbar{display:flex;position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:15;gap:2px;padding:4px;border-radius:var(--r-pill);background:rgba(36,37,31,.94);box-shadow:inset 0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.45)}
+  .t-print{grid-template-columns:minmax(0,1fr)}.pgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .board{grid-template-columns:minmax(0,1fr);grid-template-areas:"print" "ai" "room" "layout" "queue" "lib" "hist" "maint" "stats"}
+  .top{padding:8px 8px 4px 14px;flex-wrap:wrap;gap:4px 12px}#sline{order:5;flex-basis:100%}
+  .t-print,.t-layout{padding:16px}
+  .mega-time{font-size:calc(var(--t-mega) * 1.5)}
+  .big-word{font-size:56px}
+  .row{flex-wrap:wrap}.rbtns{margin-left:60px}
+  .qi,.qi.qnext{grid-template-columns:40px 48px minmax(0,1fr)}
+  .qi.qnext .thumb{width:48px;height:48px}.qn{font-size:var(--t-head)}
+  .ldet{grid-template-columns:112px minmax(0,1fr);gap:14px}.ldet .ctl{grid-column:1/-1}.ldside{display:contents}
+  .ldet img{grid-row:1/3}.ldfacts{grid-template-columns:repeat(2,minmax(0,1fr))}.ldname{font-size:19px}
+  .sheet{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+}
+</style></head>
+<body>
+<div class="backdrop" aria-hidden="true"><img id="bgimg" alt=""></div><div class="veil"></div>
+<div class="win glass">
+<nav class="rail" aria-label="Sections">
+  <a href="#top" title="Printer" aria-label="Printer"><span data-ic="printer" data-s="20"></span></a>
+  <a href="#h-print" title="Layout and print" aria-label="Layout and print"><span data-ic="plate" data-s="20"></span></a>
+  <a href="#h-hist" title="Recent prints" aria-label="Recent prints"><span data-ic="clock" data-s="20"></span></a>
+  <a href="#h-q" title="Queue and library" aria-label="Queue and library"><span data-ic="stack" data-s="20"></span></a>
+  <a href="#roomcard" title="Print room" aria-label="Print room"><span data-ic="drop" data-s="20"></span></a>
+</nav>
+<div class="main">
+<header class="top" id="top">
+  <h1>3D Printer</h1>
+  <p id="sline">Loading the printer</p>
+  <span class="grow"></span>
+  <time class="clock num" id="clock">--:--</time>
+  <button class="btn ghost" type="button" id="reload" title="Load the newest page">Reload</button>
+</header>
+<main class="board">
+
+<section class="tile t-print" aria-label="Printer">
+  <div id="list"><div class="pstate"><span class="who">A1 mini</span><span class="st"><i></i>Connecting</span></div>
+    <div class="skel" style="height:150px;width:min(460px,100%)"></div><div class="skel" style="height:22px"></div><div class="skel" style="height:58px"></div></div>
+  <div id="camcard">
+    <div class="thead"><span class="label grow">Camera</span>
+      <button id="cambtn" class="btn ghost" type="button">Show camera</button></div>
+    <div class="seg" id="camsrc" role="group" aria-label="Which camera" hidden><button type="button" data-src="1" aria-pressed="true">Above the plate</button><button type="button" data-src="0" aria-pressed="false">Printer</button></div>
+    <div class="frame" id="camframe"><span class="small" id="camoff">The camera connects only while it is shown.</span><img id="camimg" alt="Live camera picture" hidden><span class="ftag meta" id="camtag" hidden></span></div>
+    <div class="small" id="camnote">A new picture about every 2 seconds (1680 x 1080).</div>
+    <div class="lightrow" id="cam2row" hidden><span class="small" id="cam2light">Plate light</span>
+      <div class="seg" role="group" aria-label="Plate light"><button type="button" data-lm="auto">Auto</button><button type="button" data-lm="on">On</button><button type="button" data-lm="off">Off</button></div></div>
+  </div>
+</section>
+
+<section class="tile t-ai" id="aicard" hidden aria-labelledby="h-ai">
+  <div class="thead"><h2 id="h-ai">Camera AI</h2><span id="aipill"></span></div>
+  <div class="frame" id="aiframe"><img id="aiimg" alt="Last picture checked by the camera AI" onerror="this.parentNode.hidden=true" onload="this.parentNode.hidden=false"></div>
+  <div id="aitext" style="font-size:14px;line-height:1.5"></div>
+  <div class="small" id="aishadow"></div>
+  <div class="small"><a href="/spaghetti" target="_blank" rel="noopener">Open the picture on its own page</a>. It refreshes by itself.</div>
+</section>
+
+<section class="tile t-room" id="roomcard" hidden aria-labelledby="h-room">
+  <div class="thead"><h2 id="h-room">Print room</h2><span id="roompill"></span></div>
+  <div id="roombody"></div>
+  <div class="seg" id="roomrange" role="group" aria-label="Graph range" style="align-self:flex-start"><button type="button" data-h="24" aria-pressed="true">24 h</button><button type="button" data-h="168" aria-pressed="false">7 days</button><button type="button" data-h="720" aria-pressed="false">30 days</button></div>
+  <div id="roomchart" class="chartbox"></div>
+  <div class="small" id="roomfoot"></div>
+</section>
+
+<section class="tile t-layout" id="layout" aria-labelledby="h-print">
+  <h2 id="h-print">Layout and print</h2>
+  <div class="pgrid">
+    <canvas id="bed" aria-label="Build plate, 180 by 180 mm"></canvas>
+    <div class="lside">
+      <label class="drop" id="ldrop"><span data-ic="upload" data-s="20"></span><span>Add models (.stl or .3mf): drop them here or on the plate, or <b>choose files</b></span>
+        <input type="file" id="lfile" accept=".3mf,.stl" multiple hidden></label>
+      <div id="lmsg" class="msg"></div>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="View"><button type="button" id="v_3d">3D</button><button type="button" id="v_top">Top</button><button type="button" id="v_front">Front</button></div>
+      </div>
+      <div class="tools">
+        <button class="btn" type="button" id="l_l" title="Turn left 90°"><span data-ic="rotl" data-s="16"></span>90°</button>
+        <button class="btn" type="button" id="l_r" title="Turn right 90°">90°<span data-ic="rotr" data-s="16"></span></button>
+        <button class="btn" type="button" id="l_rot">Rotate 15°</button>
+        <button class="btn" type="button" id="l_dup">Copy</button>
+        <button class="btn" type="button" id="l_del">Remove</button>
+        <button class="btn" type="button" id="l_arr">Auto-arrange</button>
+        <button class="btn ghost" type="button" id="l_clr">Clear plate</button>
+      </div>
+      <div id="llist"></div>
+      <div class="small">Drag a model to move it. Drag empty space to orbit, right-drag or Shift-drag to pan, wheel to zoom. Keys: R rotates the selected model, Delete removes it. Models keep their own orientation. Slicing happens only when you press Slice plate: 0.20mm Standard, PLA.</div>
+      <div><button class="btn primary" type="button" id="l_slice">Slice plate</button></div>
+    </div>
+  </div>
+  <div class="small">Already sliced in Bambu Studio? <label style="color:var(--ice-text);cursor:pointer">Choose a .gcode.3mf<input type="file" id="sfile" accept=".3mf" hidden></label> to preview and print it as is.</div>
+  <select id="s_proc" hidden></select><select id="s_fil" hidden></select>
+  <div id="prep" hidden>
+    <div class="prep">
+      <img id="plateimg" alt="Plate preview">
+      <div class="side">
+        <div class="jobname" id="pname"></div>
+        <div id="plates" class="plates"></div>
+        <div class="facts"><div class="fact"><div class="label">Time</div><div class="v" id="ptime">–</div></div>
+          <div class="fact"><div class="label">Weight</div><div class="v" id="pweight">–</div></div></div>
+        <div><div class="label">Filament</div><div id="pfil" style="font-size:14px"></div></div>
+        <div id="pwarn" class="warn"></div>
+        <div class="opts">
+          <label><input type="checkbox" id="o_bed" checked> Bed leveling</label>
+          <label><input type="checkbox" id="o_flow" checked> Flow calibration</label>
+          <label><input type="checkbox" id="o_vib" checked> Vibration calibration</label>
+          <label><input type="checkbox" id="o_time"> Timelapse</label>
+        </div>
+        <div class="ctl"><button id="printbtn" class="btn primary" type="button">Print</button><button id="qbtn" class="btn" type="button">Add to queue</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tile t-hist" aria-labelledby="h-hist"><h2 id="h-hist">Recent prints</h2><div id="hist"></div><div id="chart" class="chartbox"></div></section>
+<section class="tile t-stats" aria-labelledby="h-s"><h2 id="h-s">Statistics</h2><div id="stats"></div></section>
+<section class="tile t-queue" aria-labelledby="h-q"><div class="thead"><h2 id="h-q">Queue</h2><span class="label num" id="qcount"></span></div><div id="queue"></div>
+  <div class="small">The queue never starts by itself: when the printer is free, press Start, tick the checklist, and it prints.</div></section>
+<section class="tile t-lib" aria-labelledby="h-lib"><div class="thead"><h2 id="h-lib">Library</h2><span class="label num" id="libcount"></span></div><div id="lib"></div></section>
+<section class="tile t-maint" aria-labelledby="h-m"><h2 id="h-m">Maintenance</h2><div id="maint"></div></section>
+</main>
+</div>
+</div>
+<nav class="fbar" aria-label="Sections">
+  <a href="#top" aria-label="Printer"><span data-ic="printer" data-s="20"></span></a>
+  <a href="#h-print" aria-label="Layout and print"><span data-ic="plate" data-s="20"></span></a>
+  <a href="#h-hist" aria-label="Recent prints"><span data-ic="clock" data-s="20"></span></a>
+  <a href="#h-q" aria-label="Queue and library"><span data-ic="stack" data-s="20"></span></a>
+  <a href="#roomcard" aria-label="Print room"><span data-ic="drop" data-s="20"></span></a>
+</nav>
+
+<dialog id="chk"><h3>Before you print</h3><div id="chkwarn" class="warn due"></div>
+  <div class="chk">
+  <label><input type="checkbox" class="ck"> The bed is clear</label>
+  <label><input type="checkbox" class="ck"> The build plate is clean and seated</label>
+  <label><input type="checkbox" class="ck"> The nozzle is free of strands</label>
+  <label><input type="checkbox" class="ck"> The right filament is loaded and there is enough of it</label></div>
+  <div class="drow"><button class="btn ghost" type="button" id="chkno">Cancel</button><button class="btn primary" type="button" id="chkgo" disabled>Start print</button></div></dialog>
+<dialog id="ask"><h3 id="askt"></h3><div id="askb" style="font-size:15px;line-height:1.5;color:var(--text-2)"></div>
+  <input class="inp" id="askn" type="number" min="0" step="1" hidden>
+  <div class="drow"><button class="btn ghost" type="button" id="askno">Cancel</button><button class="btn primary" type="button" id="askgo">OK</button></div></dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+// ---- small helpers: icons, times, dialogs, toasts ----
+const ICONS={
+  printer:'<path d="M5 21V3.5"/><path d="M5 5.5h14"/><rect x="11" y="5.5" width="4" height="4" rx="1"/><path d="M13 9.5V11"/><path d="M8 17.5h12"/><path d="M12 17.5v-3h3v3"/><path d="M3 21h18"/>',
+  reload:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  drop:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/>',
+  camera:'<path d="M3.5 8.5h3.2L8.4 6h7.2l1.7 2.5h3.2v11h-17z"/><circle cx="12" cy="13.8" r="3.3"/>',
+  eye:'<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  pause:'<path d="M9 5.5v13M15 5.5v13"/>',
+  play:'<path d="M8.5 5.5v13l10-6.5z"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  bulb:'<path d="M9.5 18h5"/><path d="M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>',
+  upload:'<path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/>',
+  alert:'<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/>',
+  x:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  up:'<path d="m6.5 14.5 5.5-5.5 5.5 5.5"/>',
+  rotl:'<path d="M4 4.5v5h5"/><path d="M4.6 13.5a7.5 7.5 0 1 0 1.9-6.6L4 9.5"/>',
+  rotr:'<path d="M20 4.5v5h-5"/><path d="M19.4 13.5a7.5 7.5 0 1 1-1.9-6.6L20 9.5"/>',
+  plate:'<path d="M3 15.5 12 20l9-4.5L12 11z"/><path d="M12 11V4.5"/><path d="m9.5 7 2.5-2.5L14.5 7"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  stack:'<path d="M4 7h16M4 12h16M4 17h10"/>'
+};
+const I=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+document.querySelectorAll("[data-ic]").forEach(e=>{e.outerHTML=I(e.dataset.ic,+(e.dataset.s||18))});
+const $=id=>document.getElementById(id);
+const t=v=>v==null?"–":Math.round(v)+"°";
+const eta=m=>m==null?"–":m>=60?Math.floor(m/60)+" h "+(m%60)+" min":m+" min";
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+const hhmm=d=>d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const day=d=>d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const when=sec=>{const d=new Date(sec*1000),n=new Date();return (d.toDateString()===n.toDateString()?"Today":day(d))+", "+hhmm(d)};
+const nice=s=>String(s||"").replace(/\.gcode\.3mf$/,"").replace(/_/g," ");
+function toast(text,bad){const el=document.createElement("div");el.className="toast"+(bad?" bad":"");el.innerHTML="<i></i>"+esc(text);$("toasts").appendChild(el);setTimeout(()=>el.remove(),bad?4000:1800)}
+function ask(title,body,ok="OK",num){return new Promise(res=>{
+  const d=$("ask");$("askt").textContent=title;$("askb").textContent=body||"";$("askgo").textContent=ok;
+  const n=$("askn");n.hidden=num==null;if(num!=null)n.value=num;
+  $("askgo").className="btn primary";
+  const done=v=>{$("askgo").onclick=$("askno").onclick=d.oncancel=null;d.close();res(v)};
+  $("askgo").onclick=()=>done(num!=null?n.value:true);$("askno").onclick=()=>done(num!=null?null:false);
+  d.oncancel=e=>{e.preventDefault();done(num!=null?null:false)};d.showModal();if(num!=null)n.select()})}
+const STATE={printing:"Printing",paused:"Paused",preparing:"Preparing",finishing:"Finishing",finished:"Finished",failed:"Failed",idle:"Idle",offline:"Offline",unknown:"Waiting"};
+const stDot=(cls,word)=>`<span class="st${cls?" s-"+cls:""}"><i></i>${esc(word)}</span>`;
+function pillHtml(st,alert){
+  if(alert)return stDot("danger","Check print");
+  const cls={printing:"ok",finished:"ok",paused:"warn",preparing:"info",finishing:"info",failed:"danger",offline:"danger"}[st]||"";
+  return stDot(cls,STATE[st]||st)}
+function setHtml(el,html){if(el.__h!==html){el.__h=html;el.innerHTML=html}}   // only touch the DOM when something changed
+setInterval(()=>{$("clock").textContent=hhmm(new Date())},1000);$("clock").textContent=hhmm(new Date());
+
+// ---- camera AI card ----
+let aiShown=null;
+function updateAI(s){
+  const card=$("aicard");
+  if(!s||!s.enabled){card.hidden=true;return}
+  card.hidden=false;
+  const img=$("aiimg");
+  if(!s.checked){$("aitext").innerHTML="No picture checked yet. Checks start from layer 3 of a print."+(s.down?` <span class="danger">Camera AI is not working: ${esc(s.error||"no answer")}</span>`:"");$("aiframe").hidden=true;$("aipill").innerHTML="";$("aishadow").textContent="";aiShown=null;return}
+  const v=String(s.verdict||"");
+  $("aipill").innerHTML=s.alert||v==="failed"?stDot("danger",v||"alert"):v==="ok"?stDot("ok","ok"):stDot("warn",v||"unsure");
+  $("aitext").innerHTML=`Checked at <b class="num">${hhmm(new Date(s.checked*1000))}</b>: ${esc(v)}${s.confidence==null?"":" ("+Math.round(s.confidence*100)+"%)"}${s.reason?". "+esc(s.reason):""}${s.blind?` <span class="danger">The camera cannot see the print, nothing is being watched.</span>`:""}${s.down?` <span class="danger">Camera AI is not working, nothing is being watched.</span>`:""}${s.error?` <span class="small">Last error: ${esc(s.error)}</span>`:""}`;
+  const sh=s.shadow;
+  $("aishadow").textContent=sh?("Second opinion ("+sh.model+"): "+(sh.error?sh.error:sh.verdict+(sh.confidence==null?"":" ("+Math.round(sh.confidence*100)+"%)")+(sh.reason?": "+sh.reason:""))):"";
+  if(aiShown!==s.checked){aiShown=s.checked;img.src="/api/spaghetti/last.jpg?t="+s.checked;backdrop(img.src)}
+}
+
+// ---- printer card (live) ----
+let jobs=[],liveJob=null,liveSamples=[],last=null;
+function val(name,v,sub){return `<div class="val"><span class="label">${name}</span><b>${v}${sub?`<small>${sub}</small>`:""}</b></div>`}
+function tempVal(name,cur,target){const on=target!=null&&target>0;return val(name,t(cur),on?"of "+t(target):"heater off")}
+function printerCard(p){
+  const st=p.online?p.state:"offline";
+  const active=p.online&&["printing","paused","preparing","finishing"].includes(p.state);
+  const pct=p.progress==null?0:Math.round(p.progress);
+  const sp=p.spaghetti||{};
+  const end=p.minutes_left>0?new Date(Date.now()+p.minutes_left*60000):null;
+  const lj=jobs.find(j=>j.ended);
+  let big,cap="";
+  if(!p.online){big=`<div class="big-word">Offline</div>`;cap=`${esc(p.name)} is not answering. Check that the printer is on and in LAN mode.`}
+  else if(p.state==="printing"&&end){big=`<span class="label">Finishes</span><time class="mega-time">${hhmm(end)}</time>`;cap=`${eta(p.minutes_left)} left`+(liveJob?`, started ${hhmm(new Date(liveJob.started*1000))}`:"")}
+  else if(active){big=`<div class="big-word">${STATE[p.state]}</div>`;cap=p.minutes_left>0?eta(p.minutes_left)+" left":""}
+  else if(p.state==="finished"||p.state==="failed"){big=`<div class="big-word">${p.state==="finished"?"Done":"Failed"}</div>`;
+    cap=lj&&lj.ended?`${lj.result==="finished"?"Finished":"Ended"} ${when(lj.ended)} after ${dur(lj.started,lj.ended)}`:""}
+  else{big=`<div class="big-word">Idle</div>`;cap="Ready for the next print"}
+  const stage=p.online&&p.stage&&active?`${esc(p.stage)}${/Heating the bed/.test(p.stage)?` (${t(p.bed)} of ${t(p.bed_target)})`:/Heating the nozzle/.test(p.stage)?` (${t(p.nozzle)} of ${t(p.nozzle_target)})`:""}`:"";
+  const showBar=p.online&&p.progress!=null&&(active||p.state==="finished");
+  const f=p.filament;
+  const vals=[
+    p.layers?val("Layer",`${p.layer==null?"–":p.layer}`,`of ${p.layers}`):"",
+    tempVal("Nozzle",p.nozzle,p.nozzle_target),
+    tempVal("Bed",p.bed,p.bed_target),
+    f?`<div class="val"><span class="label">Filament</span><b>${f.color?`<span class="swatch" style="background:${esc(f.color)}"></span>`:""}${esc(f.type)}${f.name&&f.name!==f.type?`<small>${esc(f.name)}</small>`:""}</b></div>`:""
+  ].join("");
+  const ai=sp.alert?`<div class="inset">${stDot("danger","Check the printer")}<div>Possible print failure seen by the camera AI: ${esc(sp.reason)}${sp.paused_by_check?". The print was paused":""}.</div></div>`
+    :sp.verdict&&sp.checked?`<div class="small">Camera AI said ${esc(sp.verdict)} at ${hhmm(new Date(sp.checked*1000))}.${sp.blind?` <span class="danger">The camera cannot see the print.</span>`:""}</div>`
+    :sp.down?`<div class="small danger">Camera AI is not working: nothing is being watched.</div>`:"";
+  const errs=(p.errors||[]).length?`<div class="inset">${stDot("warn","Printer reports")}<div>${p.errors.map(e=>`<a href="https://wiki.bambulab.com/en/hms/error-code/${e.replace(/-/g,"_")}" target="_blank" rel="noopener">${esc(e)}</a>`).join(", ")}</div></div>`:"";
+  const ctl=p.online?`<div class="ctl">
+      ${p.state==="paused"?`<button class="btn" type="button" data-act="resume">${I("play",16)}Resume</button>`:p.state==="printing"?`<button class="btn" type="button" data-act="pause">${I("pause",16)}Pause</button>`:""}
+      ${["printing","paused","preparing"].includes(p.state)?`<button class="btn ghost" type="button" data-act="stop">${I("stop",16)}Stop print</button>`:""}
+      <button class="btn switch" type="button" data-light="${p.light?"off":"on"}" aria-pressed="${p.light?"true":"false"}">${I("bulb",16)}Light ${p.light?"on":"off"}</button>
+      ${p.online&&["printing","paused"].includes(p.state)&&p.speed?`<div class="seg" role="group" aria-label="Speed">${["silent","standard","sport","ludicrous"].map(k=>`<button type="button" data-speed="${k}" aria-pressed="${k===p.speed}">${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}</div>`:""}
+    </div>`:"";
+  return `<div class="pstate"><span class="who">${esc(p.name)}</span>${pillHtml(st,sp.alert)}${stage&&stage!==STATE[p.state]?`<span class="small">${stage}</span>`:""}</div>
+    <div class="when">${big}${cap?`<p class="quiet num">${cap}</p>`:""}</div>
+    <div class="jobrow"><div class="jobname">${p.job?esc(nice(p.job)):`<span class="small">No job</span>`}</div>${showBar?`<div class="pct">${pct}<small>%</small></div>`:""}</div>
+    ${showBar?`<div class="prog" role="progressbar" aria-label="Progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="transform:scaleX(${(pct/100).toFixed(3)})"></i></div>`:""}
+    ${p.online?`<div class="vals">${vals}</div>`:""}
+    ${ai}${errs}${ctl}
+    <div id="livechart" class="chartbox"></div>`}
+function statusLine(p){   // only what the printer panel does not already say
+  const bits=[];
+  if(!p.online)bits.push(`${esc(p.name)} is offline.`);
+  if(p.spaghetti&&p.spaghetti.alert)bits.push(`<span class="due">The camera AI sees a possible failure.</span>`);
+  if(maintDue.length)bits.push(`<span class="due">Maintenance due: ${esc(maintDue.join(", "))}.</span>`);
+  else if(maintNext)bits.push(`${esc(maintNext.task.split(" (")[0])} in ${maintNext.left} h.`);
+  return bits.join(" ")}
+let maintDue=[],maintNext=null,printerBusy=true,tickOk=true,stillAsked=false;
+async function tick(){
+  const list=$("list");
+  try{
+    const ps=await (await fetch("/api/status",{cache:"no-store"})).json();
+    const p=ps[0];last=p;tickOk=true;
+    setHtml(list,ps.map(printerCard).join(""));
+    const lc=$("livechart");if(lc)setHtml(lc,liveSamples.length>1&&["printing","paused","preparing","finishing"].includes(p.state)?chartHtml(liveSamples,"Temperatures this print",150):"");
+    $("sline").innerHTML=statusLine(p);
+    document.title=p.online&&p.state==="printing"?`${Math.round(p.progress||0)}%, 3D Printer`:"3D Printer Dashboard";
+    updateAI(p&&p.spaghetti);
+    updateCam2(p&&p.camera2||null);
+    renderQueue();
+    if(!stillAsked){stillAsked=true;camStill()}
+    const busy=!(p.online&&["idle","finished","failed"].includes(p.state));
+    if(busy!==printerBusy){printerBusy=busy;updateBtn();loadQueue()}
+  }catch(e){if(tickOk){tickOk=false;setHtml(list,'<div class="pstate"><span class="who">A1 mini</span>'+stDot("danger","No connection")+'</div><div class="big-word">No server</div><div class="inset"><div>The dashboard server is not answering. Check the home server (Docker service 3dprinter). Retrying every 3 s.</div></div>');$("sline").textContent="Dashboard server not reachable"}}
+}
+
+// ---- print room (BME280 sensor) ----
+let roomHours=24;
+const ROOMTXT={"dry":"Dry. Good for filament.",
+  "ok":"OK. Keep spools you are not using in a bag or dry box.",
+  "getting damp":"Getting damp. Store the filament in a dry box.",
+  "damp":"Damp. Filament left out takes up water: keep it in a dry box and dry spools before printing.",
+  "very damp":"Very damp. Keep all filament in a dry box and dry spools before printing."};
+const ROOMPILL={"dry":"ok","ok":"ok","getting damp":"warn","damp":"danger","very damp":"danger"};
+const f1=v=>v==null?"–":(Math.round(v*10)/10).toFixed(1);
+function roomChart(s,hours){
+  if(s.length<2)return `<div class="small">The graph appears after a few readings.</div>`;
+  const W=340,H=150,L=28,R=34,T=8,B=18;
+  const t0=Date.now()/1000-hours*3600,t1=Date.now()/1000;
+  const tv=s.map(p=>p.temp).filter(v=>v!=null);
+  let lo=Math.floor(Math.min(...tv)/5)*5,hi=Math.ceil(Math.max(...tv)/5)*5;if(hi-lo<10)hi=lo+10;
+  const hv=s.map(p=>p.hum).filter(v=>v!=null).concat(roomLast&&roomLast.damp_limit?[roomLast.damp_limit]:[]);
+  let hlo=Math.max(0,Math.floor(Math.min(...hv)/10)*10),hhi=Math.min(100,Math.ceil(Math.max(...hv)/10)*10);if(hhi-hlo<20)hhi=Math.min(100,hlo+20),hlo=hhi-20;
+  const x=ts=>L+(ts-t0)/(t1-t0)*(W-L-R),yT=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B),yH=v=>T+(1-(v-hlo)/(hhi-hlo))*(H-T-B);
+  const gap=hours*3600/288*3.5;           // more than ~3 missing buckets: break the line
+  const line=(k,y,c)=>{let d="",prev=null;for(const p of s){if(p[k]==null){prev=null;continue}
+      d+=(prev==null||p.ts-prev>gap?"M":"L")+x(p.ts).toFixed(1)+","+y(p[k]).toFixed(1);prev=p.ts}
+    return `<path fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" d="${d}"/>`};
+  const font='';   // .chartbox text: Noto Sans Mono, --text-2
+  let grid="";
+  for(let i=0;i<=2;i++){const v=lo+(hi-lo)*i/2,h=hlo+(hhi-hlo)*i/2,yy=yT(v);
+    grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L-5}" y="${yy+4}" ${font} text-anchor="end">${Math.round(v*10)/10}°</text><text x="${W-R+5}" y="${yH(h)+4}" ${font}>${Math.round(h)}%</text>`}
+  const lim=roomLast&&roomLast.damp_limit?`<line x1="${L}" x2="${W-R}" y1="${yH(roomLast.damp_limit)}" y2="${yH(roomLast.damp_limit)}" stroke="var(--warn)" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/>`:"";
+  const lbl=hours<=24?hhmm(new Date(t0*1000)):day(new Date(t0*1000));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Print room temperature and humidity, last ${hours<=24?"24 hours":Math.round(hours/24)+" days"}">${grid}${lim}${line("hum",yH,"var(--ice-text)")}${line("temp",yT,"var(--text)")}
+    <text x="${L}" y="${H-4}" ${font}>${lbl}</text><text x="${W-R}" y="${H-4}" ${font} text-anchor="end">now</text></svg>
+    <div class="legend"><span><i style="background:var(--text)"></i>Temperature</span><span><i style="background:var(--ice-text)"></i>Humidity</span>${lim?`<span><i style="background:var(--warn)"></i>Damp limit ${Math.round(roomLast.damp_limit)}%</span>`:""}</div>`}
+let roomLast=null;
+async function loadRoom(){
+  let j;try{j=await (await fetch("/api/room?hours="+roomHours,{cache:"no-store"})).json()}catch(e){return}
+  const card=$("roomcard"),r=j.state;roomLast=r;
+  if(!r){card.hidden=true;return}
+  card.hidden=false;
+  if(!r.last){setHtml($("roombody"),`<div class="inset">${stDot("warn","No reading")}<div>No reading from the print room sensor yet${r.error?": "+esc(r.error):""}.</div></div>`);$("roompill").innerHTML="";$("roomchart").innerHTML="";$("roomfoot").textContent="";return}
+  const d=r.day||{},trend=r.pres_3h==null?"":Math.abs(r.pres_3h)<1?"steady":r.pres_3h>0?"rising":"falling";
+  const stale=!r.online;
+  $("roompill").innerHTML=stale?stDot("danger","Offline"):stDot(ROOMPILL[r.level],r.level||"–");
+  const hum=r.hum==null?"":`<div class="rval"><span class="label">Humidity</span><b>${Math.round(r.hum)}<small>%</small></b><span class="small num">today ${Math.round(d.hum_min)} to ${Math.round(d.hum_max)}%</span></div>`;
+  setHtml($("roombody"),`<div style="display:flex;flex-direction:column;gap:14px">
+    <div class="rmain"${stale?' style="opacity:.5"':""}>
+      ${hum}
+      <div class="rval sm"><span class="label">Temperature</span><b>${f1(r.temp)}<small>°C</small></b><span class="small num">today ${f1(d.temp_min)} to ${f1(d.temp_max)}°</span></div>
+      ${r.pres?`<div class="rval sm"><span class="label">Air pressure</span><b>${Math.round(r.pres)}<small>hPa</small></b><span class="small">${trend?trend+" over 3 h":""}</span></div>`:""}
+    </div>
+    ${stale?`<div class="inset"><div>${r.sensor_error&&/^sensor problem/.test(r.error||"")?"The board answers, but its sensor does not: "+esc(r.sensor_error):"The print room sensor is not answering"+(r.error?" ("+esc(String(r.error).replace(/^not answering: /,""))+")":"")}. Last reading ${when(r.last.ts)}.</div></div>`
+      :`<div style="font-size:14px;line-height:1.5">${esc(ROOMTXT[r.level]||"")}${r.cold?` Cold room (below 15 °C): the first layer may not stick as well.`:""}</div>`}
+  </div>`);
+  setHtml($("roomchart"),roomChart(j.samples||[],roomHours));
+  $("roomfoot").textContent=[stale?"":`Read ${r.age_s<90?r.age_s+" s":Math.round(r.age_s/60)+" min"} ago.`,r.last.rssi?`Wi-Fi ${r.last.rssi} dBm.`:"",
+    r.temp_offset?`Corrected by ${r.temp_offset>0?"+":""}${r.temp_offset} °C.`:"",r.alert_sent?`Damp alert sent ${when(r.alert_sent)}.`:""].filter(Boolean).join(" ");
+}
+$("roomrange").addEventListener("click",e=>{const b=e.target.closest("button[data-h]");if(!b)return;roomHours=+b.dataset.h;
+  $("roomrange").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));loadRoom()});
+loadRoom();setInterval(loadRoom,60000);
+
+// ---- history (recent prints) and temperature graphs ----
+let selJob=null;
+const dur=(a,b)=>{const m=Math.round(((b||Date.now()/1000)-a)/60);return m>=60?Math.floor(m/60)+" h "+(m%60)+" min":m+" min"};
+function chartHtml(s,title,H=200){
+  const W=600,L=34,B=20,T=10,R=8;
+  const t0=s[0].ts,t1=s[s.length-1].ts;
+  const vals=s.flatMap(p=>[p.nozzle,p.bed]).filter(v=>v!=null);
+  const mx=Math.max(50,Math.ceil(Math.max(...vals)/50)*50);
+  const x=ts=>L+(ts-t0)/(t1-t0||1)*(W-L-R), y=v=>T+(1-v/mx)*(H-T-B);
+  const line=(k,c)=>{const pts=s.filter(p=>p[k]!=null).map(p=>x(p.ts).toFixed(1)+","+y(p[k]).toFixed(1)).join(" ");
+    return `<polyline fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" points="${pts}"/>`};
+  let grid="";
+  for(let v=0;v<=mx;v+=50)grid+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const ln=s[s.length-1];
+  return `<div class="label" style="margin-bottom:6px">${esc(title)}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Nozzle and bed temperature over time">${grid}${line("bed","var(--ice-text)")}${line("nozzle","var(--text)")}
+    <text x="${L}" y="${H-4}">${hhmm(new Date(t0*1000))}</text>
+    <text x="${W-R}" y="${H-4}" text-anchor="end">${hhmm(new Date(t1*1000))}, ${dur(t0,t1)}</text></svg>
+    <div class="legend"><span><i style="background:var(--text)"></i>Nozzle ${t(ln.nozzle)}</span><span><i style="background:var(--ice-text)"></i>Bed ${t(ln.bed)}</span><span>°C</span></div>`}
+async function loadHistory(){
+  const el=$("hist");
+  try{
+    jobs=await (await fetch("/api/history",{cache:"no-store"})).json();
+    liveJob=jobs.find(j=>!j.ended)||null;
+    if(liveJob){try{liveSamples=await (await fetch("/api/job/"+liveJob.id)).json()}catch(e){}}else liveSamples=[];
+    if(!jobs.length){setHtml(el,'<p class="empty">No prints logged yet. Every print is recorded here while the server runs.</p>');return}
+    const RES={finished:"ok",failed:"danger",stopped:"warn"};
+    setHtml(el,`<table><thead><tr><th>Print</th><th>Started</th><th class="n">Time</th><th>Result</th></tr></thead><tbody>${jobs.slice(0,8).map(j=>`<tr class="click${j.id===selJob?" sel":""}" data-job="${j.id}" tabindex="0">
+      <td>${esc(nice(j.name))||"Unnamed job"}</td><td class="num">${when(j.started)}</td><td class="n">${dur(j.started,j.ended)}</td>
+      <td>${j.ended?stDot(RES[j.result]||"",j.result||"ended"):stDot("info","running")}</td></tr>`).join("")}</tbody></table>`);
+  }catch(e){}
+}
+async function showJob(id){
+  if(selJob===id){selJob=null;$("chart").innerHTML="";loadHistory();return}
+  selJob=id;loadHistory();
+  const s=await (await fetch("/api/job/"+id)).json();
+  const j=jobs.find(x=>x.id===id);
+  const box=$("chart");
+  if(s.length<2){box.innerHTML='<p class="empty">Not enough data points for a graph.</p>';return}
+  box.innerHTML=chartHtml(s,(j?nice(j.name)+": ":"")+"temperatures");
+}
+$("hist").addEventListener("click",e=>{const r=e.target.closest("[data-job]");if(r)showJob(+r.dataset.job)});
+$("hist").addEventListener("keydown",e=>{const r=e.target.closest("[data-job]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();showJob(+r.dataset.job)}});
+
+// ---- pause / resume / stop, light, speed (buttons are rebuilt on change, so listen on the list) ----
+document.getElementById("list").addEventListener("click",async e=>{
+  const sp=e.target.closest("[data-speed]");
+  if(sp&&!sp.disabled){sp.disabled=true;try{const r=await fetch("/api/speed",{method:"POST",headers:{"X-Dashboard":"1","Content-Type":"application/json"},body:JSON.stringify({speed:sp.dataset.speed})});if(!r.ok)toast((await r.json()).error||"Failed",true);else toast("Speed: "+sp.dataset.speed)}catch(err){toast("Could not reach the dashboard server",true)}sp.disabled=false;return}
+  const lt=e.target.closest("[data-light]");
+  if(lt&&!lt.disabled){lt.disabled=true;try{const r=await fetch("/api/light",{method:"POST",headers:{"X-Dashboard":"1","Content-Type":"application/json"},body:JSON.stringify({on:lt.dataset.light==="on"})});if(!r.ok)toast((await r.json()).error||"Failed",true);else tick()}catch(err){toast("Could not reach the dashboard server",true)}lt.disabled=false;return}
+  const b=e.target.closest("[data-act]");if(!b||b.disabled)return;
+  const act=b.dataset.act;
+  const q={pause:["Pause the print?","The printer stops where it is and keeps the bed warm.","Pause"],resume:["Resume the print?","","Resume"],stop:["Stop the print?","A stopped print cannot be continued.","Stop print"]}[act];
+  if(!await ask(...q))return;
+  b.disabled=true;
+  try{
+    const r=await fetch("/api/control",{method:"POST",headers:{"X-Dashboard":"1","Content-Type":"application/json"},body:JSON.stringify({action:act,confirm:true})});
+    const j=await r.json();if(!r.ok)toast(j.error||"Failed",true);else toast({pause:"Pausing",resume:"Resuming",stop:"Stopping"}[act]);
+  }catch(err){toast("Could not reach the dashboard server",true)}
+  b.disabled=false;
+});
+
+// ---- reload page ----
+$("reload").addEventListener("click",()=>location.reload());
+
+// ---- cameras (only run while shown; the server closes each one ~20 s after you hide it) ----
+// 0 = printer camera (pictures, ~0.5 per second), 1 = camera above the plate (ESP32-CAM, live MJPEG through the server)
+let camOn=false,camSrc=0,cam2=null;
+const CAM0_NOTE="A new picture about every 2 seconds (1680 x 1080).";
+function camLoop(){
+  if(!camOn||camSrc!==0)return;
+  const im=new Image();
+  im.onload=()=>{if(!camOn||camSrc!==0)return;$("camimg").src=im.src;$("camimg").hidden=false;$("camoff").hidden=true;$("camnote").textContent="Live: a new picture about every 2 seconds. Last one at "+hhmm(new Date())+".";setTimeout(camLoop,1500)};
+  im.onerror=()=>{if(!camOn||camSrc!==0)return;$("camnote").textContent="Waiting for the camera…";setTimeout(camLoop,2000)};
+  im.src="/api/camera/0.jpg?t="+Date.now();
+}
+function camStream(){   // one MJPEG connection; a broken one is retried every 3 s
+  const im=$("camimg");
+  im.onerror=()=>{if(camOn&&camSrc===1)setTimeout(()=>{if(camOn&&camSrc===1)im.src="/api/camera/1/stream?t="+Date.now()},3000)};
+  im.src="/api/camera/1/stream?t="+Date.now();
+}
+function camStop(){const im=$("camimg");im.onerror=null;im.onload=null;im.removeAttribute("src");im.hidden=true;$("camoff").hidden=false;$("camtag").hidden=true}
+// While live view is off the frame shows a real still, cheapest source first:
+// one picture from the camera above the plate, else the last picture the camera AI checked,
+// else (once per page load) one printer-camera picture (the server closes that connection ~20 s later).
+let still0Tried=false;
+function camStill(){
+  if(camOn)return;
+  const sp=last&&last.spaghetti||{},c2=cam2&&cam2.online;
+  let src,what,at=null;
+  if(c2){src="/api/camera/1.jpg";what="Still from the camera above the plate"}
+  else if(sp.checked){src="/api/spaghetti/last.jpg";what="Last picture the camera AI checked";at=new Date(sp.checked*1000)}
+  else if(!still0Tried){still0Tried=true;src="/api/camera/0.jpg";what="Still from the printer camera"}
+  else return;
+  const im=new Image();
+  im.onload=()=>{if(camOn)return;const el=$("camimg");el.onerror=null;el.src=im.src;el.hidden=false;$("camoff").hidden=true;
+    const t=hhmm(at||new Date());$("camtag").textContent="Still "+t;$("camtag").hidden=false;
+    $("camframe").classList.toggle("r43",c2&&camSrc===1);
+    $("camnote").textContent=`${what}, ${t}. Show camera for live video.`};
+  im.src=src+(src.includes("?")?"&":"?")+"t="+Date.now();
+}
+setInterval(camStill,60000);
+function camStart(){
+  camStop();$("camframe").classList.toggle("r43",camSrc===1);
+  if(!camOn){$("camoff").textContent="The camera connects only while it is shown.";$("camnote").textContent=camSrc===1?"Live video from the camera above the plate (800 x 600).":CAM0_NOTE;camStill();return}
+  $("camnote").textContent="Connecting…";
+  $("camoff").textContent=camSrc===1?"Connecting to the camera above the plate…":"Connecting to the printer camera…";
+  if(camSrc===0)camLoop();else camStream()  // shown once /api/status reports a fresh frame
+}
+$("cambtn").addEventListener("click",()=>{camOn=!camOn;$("cambtn").textContent=camOn?"Hide camera":"Show camera";camStart()});
+$("camsrc").addEventListener("click",e=>{const b=e.target.closest("button[data-src]");if(!b)return;camSrc=+b.dataset.src;
+  $("camsrc").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));camStart()});
+$("cam2row").addEventListener("click",async e=>{const b=e.target.closest("button[data-lm]");if(!b)return;
+  $("cam2light").textContent="Switching the plate light…";
+  try{const r=await post("/api/camera/1/light",{mode:b.dataset.lm},true);const j=await r.json();if(j.camera2)updateCam2(j.camera2);if(!r.ok)$("cam2light").innerHTML=`<span class="danger">${esc(j.error||"Plate light did not switch")}</span>`}
+  catch(_){$("cam2light").innerHTML='<span class="danger">Dashboard server not reachable.</span>'}});
+function updateCam2(c){   // called with /api/status camera2 (null when there is no second camera)
+  const first=cam2===null&&c;cam2=c;
+  $("camsrc").hidden=!c;$("cam2row").hidden=!c;
+  if(!c){if(camSrc===1){camSrc=0;camStart()}return}
+  if(first&&!camOn){camSrc=1;$("camsrc").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.src==="1"));camStart()}
+  $("cam2row").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.lm===c.light_mode));
+  const why=c.light_mode==="auto"?"auto: on while printing":"set by hand";
+  $("cam2light").innerHTML=!c.online?`<span class="danger">Camera above the plate is not answering${c.error?" ("+esc(c.error)+")":""}. Check its power and Wi-Fi.</span>`
+    :`Plate light ${c.light?"on":"off"}, ${why}.${c.light_error?` <span class="danger">Last switch failed: ${esc(c.light_error)}</span>`:c.light!==c.light_wanted?" Switching…":""}`;
+  if(!(camOn&&camSrc===1))return;
+  const im=$("camimg"),age=c.frame_age;
+  if(!c.online){im.hidden=true;$("camoff").hidden=false;$("camoff").innerHTML='<span class="danger">No picture: the camera above the plate is not answering.</span>';$("camnote").textContent="Retrying by itself.";return}
+  if(age==null){$("camnote").textContent=c.stream_error?"Waiting for the camera: "+c.stream_error:"Connecting…";return}
+  if(age>10){im.hidden=true;$("camoff").hidden=false;$("camoff").innerHTML=`<span class="danger">No new picture for ${Math.round(age)} s: the camera stopped sending.</span>`;$("camnote").textContent="Retrying by itself.";if(age>35)camStream();return}
+  im.hidden=false;$("camoff").hidden=true;
+  $("camnote").textContent=`Live from above the plate, checked at ${hhmm(new Date())}.${c.rssi!=null?" Wi-Fi "+c.rssi+" dBm"+(c.rssi<-75?" (weak).":"."):""}`;
+}
+
+// ---- send print ----
+let cur=null, curPlate=1;
+const post=(url,body,json)=>fetch(url,{method:"POST",headers:Object.assign({"X-Dashboard":"1"},json?{"Content-Type":"application/json"}:{}),body:json?JSON.stringify(body):body});
+function msg(t,bad){const m=$("lmsg");m.textContent=t;m.classList.toggle("bad",!!bad)}
+(async()=>{try{const p=await (await fetch("/api/profiles")).json();
+  const fill=(id,list,pref)=>{$(id).innerHTML=list.map(n=>`<option>${esc(n)}</option>`).join("");
+    const i=list.findIndex(n=>n.startsWith(pref));if(i>=0)$(id).selectedIndex=i};
+  if(p.bed){BED=p.bed;drawBed()}fill("s_proc",p.process,"0.20mm Standard");fill("s_fil",p.filament,"Generic PLA @");
+  if(!p.available)msg("The slicer was not found: slicing is unavailable.",true)}catch(e){}})();
+let pendingQ=null;
+function adopt(j,q){pendingQ=q==null?null:q;cur=j;curPlate=j.plates[0].index;msg("");showPlate();$("prep").hidden=false;$("prep").scrollIntoView({behavior:"smooth",block:"nearest"})}
+function showPlate(){
+  const p=cur.plates.find(x=>x.index===curPlate);
+  $("pname").textContent=nice(cur.name);
+  $("plateimg").src=p.has_picture?`/api/upload/${cur.id}/plate/${p.index}.png`:"";
+  $("plates").innerHTML=cur.plates.length>1?`<div class="seg" role="group" aria-label="Plate">${cur.plates.map(x=>`<button type="button" aria-pressed="${x.index===curPlate}" onclick="pickPlate(${x.index})">Plate ${x.index}</button>`).join("")}</div>`:"";
+  $("ptime").textContent=p.seconds==null?"–":eta(Math.round(p.seconds/60));
+  $("pweight").textContent=p.weight_g==null?"–":p.weight_g.toFixed(1)+" g";
+  $("pfil").innerHTML=p.filaments.map(f=>`<div><span class="swatch" style="background:${esc(f.color)}"></span>${esc(f.type)}${f.used_g==null?"":", "+f.used_g.toFixed(1)+" g"}</div>`).join("")||"–";
+  $("pwarn").textContent=p.filaments.length>1?"This plate uses "+p.filaments.length+" filaments. This printer has no AMS, so it prints with the single spool on the back: only use a one-colour plate.":"";
+  updateBtn();
+}
+function pickPlate(i){curPlate=i;showPlate()}
+function updateBtn(){const b=$("printbtn");b.disabled=!cur||printerBusy;b.textContent=printerBusy?"Printer not ready":"Print"}
+$("printbtn").addEventListener("click",async()=>{
+  const p=cur.plates.find(x=>x.index===curPlate);
+  if(!await checklist(nice(cur.name),curPlate))return;
+  $("printbtn").disabled=true;msg("Sending…");
+  const r=await post("/api/print",{id:cur.id,plate:curPlate,name:cur.name,confirm:true,
+    bed_levelling:$("o_bed").checked,flow_cali:$("o_flow").checked,vibration_cali:$("o_vib").checked,timelapse:$("o_time").checked,queue_id:pendingQ},true);
+  const j=await r.json();
+  if(!r.ok){msg(j.error||"Failed",true);updateBtn();return}
+  const labels={queued:"Queued…",uploading:"Uploading to the printer…",starting:"Starting the print…",started:"Print started. Watch the status above.",error:"Failed"};
+  for(;;){
+    await new Promise(r=>setTimeout(r,1000));
+    const s=await (await fetch("/api/send/"+j.token)).json();
+    msg(s.stage==="error"?"Failed: "+s.error:labels[s.stage]||s.stage,s.stage==="error");
+    if(s.stage==="started"||s.stage==="error")break;
+  }
+  if(cur)toast("Print started");
+  updateBtn();
+});
+// ---- layouter (3D view: small WebGL2 renderer, no libraries) ----
+let BED=[180,180],items=[],selUid=null,uidN=0,BAD=new Set();const MODELS={},MESH={};const GAP=1;
+const hullOf=it=>{const m=MODELS[it.mid],c=Math.cos(it.rot*Math.PI/180),s=Math.sin(it.rot*Math.PI/180);
+  return m.hull.map(([x,y])=>[x*c-y*s+it.x,x*s+y*c+it.y])};
+function separated(a,b){for(const poly of [a,b])for(let i=0;i<poly.length;i++){
+  const p=poly[i],q=poly[(i+1)%poly.length];let nx=q[1]-p[1],ny=p[0]-q[0];const n=Math.hypot(nx,ny);if(!n)continue;nx/=n;ny/=n;
+  let amax=-1e9,amin=1e9,bmax=-1e9,bmin=1e9;
+  for(const [u,v] of a){const d=nx*u+ny*v;amax=Math.max(amax,d);amin=Math.min(amin,d)}
+  for(const [u,v] of b){const d=nx*u+ny*v;bmax=Math.max(bmax,d);bmin=Math.min(bmin,d)}
+  if(amax+GAP<=bmin||bmax+GAP<=amin)return true}return false}
+const outside=h=>h.some(([x,y])=>x<-.01||y<-.01||x>BED[0]+.01||y>BED[1]+.01);
+function badSet(){const hs=items.map(hullOf),bad=new Set();
+  hs.forEach((h,i)=>{if(outside(h))bad.add(items[i].uid)});
+  for(let i=0;i<hs.length;i++)for(let j=i+1;j<hs.length;j++)if(!separated(hs[i],hs[j])){bad.add(items[i].uid);bad.add(items[j].uid)}
+  return bad}
+function fits(it,others){const h=hullOf(it);return !outside(h)&&others.every(o=>separated(h,hullOf(o)))}
+function place(it,others,step=3){ // first free spot, scanning from the back-left corner
+  for(const rot of [it.rot,it.rot+90])for(let y=BED[1];y>=0;y-=step)for(let x=0;x<=BED[0];x+=step){
+    const t={...it,x,y,rot};if(fits(t,others)){Object.assign(it,{x,y,rot});return true}}
+  return false}
+function arrange(){const list=[...items].sort((a,b)=>MODELS[b.mid].w*MODELS[b.mid].d-MODELS[a.mid].w*MODELS[a.mid].d);
+  const done=[];let failed=0;for(const it of list){it.x=BED[0]/2;it.y=BED[1]/2;if(place(it,done))done.push(it);else failed++}
+  msg(failed?failed+" model(s) did not fit on the plate.":"",!!failed);drawBed()}
+
+// camera: orbits around the plate centre; z is up, y=0 is the front of the printer
+const cam={yaw:0,pitch:.75,dist:250,tx:null,ty:null};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const n=Math.hypot(...a)||1;return a.map(v=>v/n)};
+function camState(){
+  if(cam.tx==null){cam.tx=BED[0]/2;cam.ty=BED[1]/2}
+  const cp=Math.cos(cam.pitch),eye=[cam.tx+cam.dist*cp*Math.sin(cam.yaw),cam.ty-cam.dist*cp*Math.cos(cam.yaw),cam.dist*Math.sin(cam.pitch)];
+  const f=norm([cam.tx-eye[0],cam.ty-eye[1],-eye[2]]),r=norm(cross(f,[0,0,1])),u=cross(r,f);
+  return {eye,f,r,u}}
+function viewProj(cs,aspect){
+  const {eye,f,r,u}=cs,fov=Math.tan(Math.PI/8),n=2,fa=3000;
+  const V=[r[0],u[0],-f[0],0, r[1],u[1],-f[1],0, r[2],u[2],-f[2],0,
+    -(r[0]*eye[0]+r[1]*eye[1]+r[2]*eye[2]),-(u[0]*eye[0]+u[1]*eye[1]+u[2]*eye[2]),(f[0]*eye[0]+f[1]*eye[1]+f[2]*eye[2]),1];
+  const P=[1/(fov*aspect),0,0,0, 0,1/fov,0,0, 0,0,(fa+n)/(n-fa),-1, 0,0,2*fa*n/(n-fa),0];
+  const o=new Float32Array(16);
+  for(let c=0;c<4;c++)for(let rr=0;rr<4;rr++){let s=0;for(let k=0;k<4;k++)s+=P[k*4+rr]*V[c*4+k];o[c*4+rr]=s}
+  return o}
+function rayAt(e,cs){const cv=$("bed"),b=cv.getBoundingClientRect(),nx=(e.clientX-b.left)/b.width*2-1,ny=1-(e.clientY-b.top)/b.height*2,
+  fov=Math.tan(Math.PI/8),asp=b.width/b.height;
+  return {o:cs.eye,d:norm(cs.f.map((v,i)=>v+nx*fov*asp*cs.r[i]+ny*fov*cs.u[i]))}}
+function rayMesh(m,o,d){let best=null;
+  for(let i=0;i<m.length;i+=9){
+    const e1x=m[i+3]-m[i],e1y=m[i+4]-m[i+1],e1z=m[i+5]-m[i+2],e2x=m[i+6]-m[i],e2y=m[i+7]-m[i+1],e2z=m[i+8]-m[i+2];
+    const px=d[1]*e2z-d[2]*e2y,py=d[2]*e2x-d[0]*e2z,pz=d[0]*e2y-d[1]*e2x,det=e1x*px+e1y*py+e1z*pz;
+    if(Math.abs(det)<1e-12)continue;const inv=1/det,tx=o[0]-m[i],ty=o[1]-m[i+1],tz=o[2]-m[i+2];
+    const u=(tx*px+ty*py+tz*pz)*inv;if(u<0||u>1)continue;
+    const qx=ty*e1z-tz*e1y,qy=tz*e1x-tx*e1z,qz=tx*e1y-ty*e1x,v=(d[0]*qx+d[1]*qy+d[2]*qz)*inv;if(v<0||u+v>1)continue;
+    const t=(e2x*qx+e2y*qy+e2z*qz)*inv;if(t>0&&(best==null||t<best))best=t}
+  return best}
+function pick(ray){let best=null;
+  for(const it of items){const m=MESH[it.mid];if(!m)continue;
+    const c=Math.cos(-it.rot*Math.PI/180),s=Math.sin(-it.rot*Math.PI/180),ox=ray.o[0]-it.x,oy=ray.o[1]-it.y;
+    const t=rayMesh(m,[ox*c-oy*s,ox*s+oy*c,ray.o[2]],[ray.d[0]*c-ray.d[1]*s,ray.d[0]*s+ray.d[1]*c,ray.d[2]]);
+    if(t!=null&&(!best||t<best.t))best={it,t}}
+  return best&&{it:best.it,t:best.t,pt:ray.o.map((v,i)=>v+ray.d[i]*best.t)}}
+
+let gl=null,progM,progF,vaos={},flatBuf;
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));
+  gl.bindAttribLocation(p,0,"aP");gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p}
+function initGL(){
+  try{gl=$("bed").getContext("webgl2",{antialias:true});if(!gl)throw new Error("no WebGL2")}
+  catch(e){gl=null;msg("The 3D view needs WebGL2, which this browser does not offer.",true);return}
+  progM=program(`#version 300 es
+in vec3 aP;uniform mat4 uVP;uniform mat4 uM;out vec3 vW;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;gl_Position=uVP*w;}`,`#version 300 es
+precision mediump float;in vec3 vW;uniform vec3 uCam;uniform vec4 uColor;uniform float uSel;out vec4 o;
+void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(n,uCam-vW)<0.)n=-n;
+ float l=.3+.55*max(dot(n,normalize(vec3(.35,-.45,.82))),0.)+.17*max(dot(n,normalize(vec3(-.6,.3,.3))),0.);
+ o=vec4(uColor.rgb*l+uSel*.16,uColor.a);}`);
+  progF=program(`#version 300 es
+in vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.);}`,`#version 300 es
+precision mediump float;uniform vec4 uColor;out vec4 o;void main(){o=uColor;}`);
+  flatBuf=gl.createBuffer();
+  new ResizeObserver(render).observe($("bed"));
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change",render);   // colours come from the theme
+}
+const cv1=document.createElement("canvas");cv1.width=cv1.height=1;const cx1=cv1.getContext("2d",{willReadFrequently:true});
+function col(name,a=1){const s=getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  cx1.clearRect(0,0,1,1);cx1.fillStyle=s;cx1.fillRect(0,0,1,1);const d=cx1.getImageData(0,0,1,1).data;return [d[0]/255,d[1]/255,d[2]/255,a]}
+function flat(mode,pts,color,VP){gl.useProgram(progF);gl.uniformMatrix4fv(gl.getUniformLocation(progF,"uVP"),false,VP);
+  gl.uniform4fv(gl.getUniformLocation(progF,"uColor"),color);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,flatBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.drawArrays(mode,0,pts.length/3)}
+function vaoFor(mid){if(vaos[mid])return vaos[mid];
+  const vao=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,MESH[mid],gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  return vaos[mid]={vao,n:MESH[mid].length/3}}
+function render(){
+  if(!gl)return;const cv=$("bed"),dpr=window.devicePixelRatio||1,w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  gl.viewport(0,0,w,h);const bg=col("--surface");gl.clearColor(bg[0],bg[1],bg[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  const cs=camState(),VP=viewProj(cs,w/h),W=BED[0],D=BED[1];
+  const line=col("--surface-3"),muted=col("--text-2"),bar=col("--ice"),bad=col("--danger");
+  flat(gl.TRIANGLES,[0,0,-.2,W,0,-.2,W,D,-.2, 0,0,-.2,W,D,-.2,0,D,-.2],[line[0],line[1],line[2],.8],VP);
+  const g=[];for(let v=0;v<=W;v+=10)g.push(v,0,-.1,v,D,-.1);for(let v=0;v<=D;v+=10)g.push(0,v,-.1,W,v,-.1);
+  flat(gl.LINES,g,[muted[0],muted[1],muted[2],.25],VP);
+  flat(gl.LINE_LOOP,[0,0,0,W,0,0,W,D,0,0,D,0],[muted[0],muted[1],muted[2],1],VP);
+  flat(gl.LINES,[0,0,0,25,0,0],[.9,.25,.25,1],VP);flat(gl.LINES,[0,0,0,0,25,0],[.3,.75,.35,1],VP);   // x red, y green
+  gl.useProgram(progM);gl.uniformMatrix4fv(gl.getUniformLocation(progM,"uVP"),false,VP);gl.uniform3fv(gl.getUniformLocation(progM,"uCam"),cs.eye);
+  for(const it of items){const v=vaoFor(it.mid),c=Math.cos(it.rot*Math.PI/180),s=Math.sin(it.rot*Math.PI/180);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progM,"uM"),false,[c,s,0,0,-s,c,0,0,0,0,1,0,it.x,it.y,0,1]);
+    const k=BAD.has(it.uid)?bad:bar;gl.uniform4fv(gl.getUniformLocation(progM,"uColor"),[k[0],k[1],k[2],1]);
+    gl.uniform1f(gl.getUniformLocation(progM,"uSel"),it.uid===selUid?1:0);
+    gl.bindVertexArray(v.vao);gl.drawArrays(gl.TRIANGLES,0,v.n)}
+  gl.bindVertexArray(null);   // footprints on the plate (hidden under the model)
+  for(const it of items){const k=BAD.has(it.uid)?bad:bar;flat(gl.LINE_LOOP,hullOf(it).flatMap(([x,y])=>[x,y,.05]),[k[0],k[1],k[2],it.uid===selUid?1:.7],VP)}
+}
+$("sfile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(!/\.gcode\.3mf$/i.test(f.name)){msg("That is not a sliced file (.gcode.3mf). Models go on the plate above.",true);return}
+  msg("Reading file…");
+  try{const r=await post("/api/upload?name="+encodeURIComponent(f.name),f,false),j=await r.json();
+    if(!r.ok){msg(j.error||"Upload failed",true);return}
+    j.external=true;adopt(j);msg("Loaded "+f.name+" as sliced. The layout above is not used for it.")}
+  catch(err){msg("Server not reachable",true)}});
+const sig=()=>JSON.stringify(items.map(i=>[i.mid,i.x,i.y,i.rot]));let sliceSig=null;
+function drawBed(){
+  BAD=badSet();
+  if(cur&&!cur.external&&sig()!==sliceSig){cur=null;$("prep").hidden=true;updateBtn()}   // layout changed: the sliced file is out of date
+  $("llist").innerHTML=items.map(it=>{const m=MODELS[it.mid];return `<div class="lrow${it.uid===selUid?" on":""}" data-u="${it.uid}"><span style="min-width:0;overflow-wrap:anywhere">${esc(m.name)}<div class="mt">${m.w} x ${m.d} x ${m.h} mm${BAD.has(it.uid)?", <span class='danger'>overlaps or off plate</span>":""}</div></span><span class="mt" style="display:flex;align-items:center;gap:4px">${Math.round(it.rot)}° <button class="btn icon" type="button" data-x="${it.uid}" title="Remove this model" aria-label="Remove this model" style="background:transparent">${I("x",16)}</button></span></div>`}).join("");
+  $("l_slice").disabled=!items.length||BAD.size>0;
+  ["l_l","l_r","l_rot","l_dup","l_del"].forEach(i=>$(i).disabled=selUid==null);
+  $("l_arr").disabled=$("l_clr").disabled=!items.length;
+  render();
+}
+async function addModels(files){
+  let bad=false;
+  for(const f of files){
+    if(!/\.(stl|3mf)$/i.test(f.name)||/\.gcode\.3mf$/i.test(f.name)){msg(f.name+": use an .stl or .3mf model (not sliced).",true);bad=true;continue}
+    msg("Reading "+f.name+"…");
+    let j;try{const r=await post("/api/layout/add?name="+encodeURIComponent(f.name),f,false);j=await r.json();if(!r.ok){msg(f.name+": "+(j.error||"failed"),true);bad=true;continue}
+      const mr=await fetch("/api/layout/mesh/"+j.id);if(!mr.ok){msg(f.name+": "+await mr.text(),true);bad=true;continue}MESH[j.id]=new Float32Array(await mr.arrayBuffer())}
+    catch(e){msg("Server not reachable",true);bad=true;continue}
+    MODELS[j.id]=j;addItem(j.id);
+  }
+  if(!bad&&!$("lmsg").classList.contains("bad"))msg("");
+}
+function addItem(mid,from){
+  const it={uid:++uidN,mid,x:BED[0]/2,y:BED[1]/2,rot:from?from.rot:0};
+  if(!place(it,items,3)){it.x=BED[0]/2;it.y=BED[1]/2;msg("No free spot left: move it by hand.",true)}
+  items.push(it);selUid=it.uid;drawBed()}
+const selItem=()=>items.find(i=>i.uid===selUid);
+// mouse: drag a model = move it (in the horizontal plane at the height you grabbed it); drag empty space = orbit;
+// right-drag or Shift-drag = pan; wheel = zoom
+let drag=null;const cvs=$("bed");
+cvs.addEventListener("contextmenu",e=>e.preventDefault());
+cvs.addEventListener("pointerdown",e=>{
+  const cs=camState(),hit=e.button===0&&!e.shiftKey?pick(rayAt(e,cs)):null;
+  cvs.setPointerCapture(e.pointerId);
+  if(hit){selUid=hit.it.uid;drag={mode:"move",dz:hit.pt[2],ox:hit.it.x-hit.pt[0],oy:hit.it.y-hit.pt[1]};drawBed()}
+  else{if(e.button===0&&!e.shiftKey&&selUid!=null){selUid=null;drawBed()}
+    drag={mode:e.button===2||e.shiftKey?"pan":"orbit",x:e.clientX,y:e.clientY}}});
+cvs.addEventListener("pointermove",e=>{if(!drag)return;
+  if(drag.mode==="move"){const it=selItem(),r=rayAt(e,camState());if(r.d[2]>=-.02)return;
+    const t=(drag.dz-r.o[2])/r.d[2],x=r.o[0]+r.d[0]*t+drag.ox,y=r.o[1]+r.d[1]*t+drag.oy;
+    it.x=Math.round(Math.max(-60,Math.min(BED[0]+60,x))*2)/2;it.y=Math.round(Math.max(-60,Math.min(BED[1]+60,y))*2)/2;drawBed();return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.mode==="orbit"){cam.yaw-=dx*.008;cam.pitch=Math.max(.05,Math.min(1.55,cam.pitch+dy*.008))}
+  else{const s=cam.dist*.0016;camState();cam.tx+=(-dx*Math.cos(cam.yaw)+dy*-Math.sin(cam.yaw))*s;cam.ty+=(-dx*Math.sin(cam.yaw)+dy*Math.cos(cam.yaw))*s}
+  render()});
+["pointerup","pointercancel"].forEach(ev=>cvs.addEventListener(ev,()=>{drag=null}));
+cvs.addEventListener("wheel",e=>{e.preventDefault();cam.dist=Math.max(80,Math.min(900,cam.dist*Math.exp(e.deltaY*.001)));render()},{passive:false});
+function view(yaw,pitch,id){cam.yaw=yaw;cam.pitch=pitch;cam.dist=pitch>1.5?250:260;cam.tx=BED[0]/2;cam.ty=BED[1]/2;
+  ["v_3d","v_top","v_front"].forEach(i=>$(i).setAttribute("aria-pressed",i===id));render()}
+$("v_3d").onclick=()=>view(.55,.75,"v_3d");$("v_front").onclick=()=>view(0,.12,"v_front");$("v_top").onclick=()=>view(0,1.55,"v_top");
+$("llist").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(x){const u=+x.dataset.x;items=items.filter(i=>i.uid!==u);if(selUid===u)selUid=null;drawBed();return}
+  const r=e.target.closest(".lrow");if(r){selUid=+r.dataset.u;drawBed()}});
+const rotSel=d=>{const it=selItem();if(it){it.rot=((it.rot+d)%360+360)%360;drawBed()}};
+const delSel=()=>{items=items.filter(i=>i.uid!==selUid);selUid=null;drawBed()};
+$("l_l").onclick=()=>rotSel(90);$("l_r").onclick=()=>rotSel(-90);$("l_rot").onclick=()=>rotSel(15);$("l_del").onclick=delSel;
+$("l_dup").onclick=()=>{const it=selItem();if(it)addItem(it.mid,it)};
+$("l_arr").onclick=arrange;$("l_clr").onclick=()=>{items=[];selUid=null;msg("");drawBed()};
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
+  if(e.key==="r"||e.key==="R")rotSel(e.shiftKey?-15:15);else if(e.key==="Delete"||e.key==="Backspace")delSel()});
+// the <label> already opens the picker; a second lfile.click() made iOS cancel it
+$("lfile").addEventListener("change",e=>{const fs=[...e.target.files];if(fs.length)msg("Selected "+fs.map(f=>f.name).join(", "));addModels(fs);e.target.value=""});
+["dragover","dragenter"].forEach(ev=>$("layout").addEventListener(ev,e=>{e.preventDefault();$("ldrop").classList.add("over")}));
+["dragleave","drop"].forEach(ev=>$("layout").addEventListener(ev,e=>{e.preventDefault();$("ldrop").classList.remove("over")}));
+$("layout").addEventListener("drop",e=>addModels([...e.dataTransfer.files]));
+$("l_slice").addEventListener("click",async()=>{
+  $("l_slice").disabled=true;msg("Slicing the plate… about a minute.");
+  try{const r=await post("/api/layout/slice",{items:items.map(i=>({id:i.mid,x:i.x,y:i.y,rot:i.rot})),process:$("s_proc").value,filament:$("s_fil").value},true);
+    const j=await r.json();if(!r.ok){msg(j.error||"Slicing failed",true)}
+    else{sliceSig=sig();adopt(j);msg("Sliced. Check the preview below and press Print.")}}
+  catch(e){msg("Server not reachable",true)}
+  drawBed()});
+initGL();drawBed();$("v_3d").setAttribute("aria-pressed","true");
+
+// ---- checklist, queue, library, statistics, maintenance ----
+function checklist(name,plate){return new Promise(async res=>{
+  const d=$("chk"),go=$("chkgo"),no=$("chkno"),cks=[...d.querySelectorAll(".ck")];
+  cks.forEach(c=>c.checked=false);go.disabled=true;go.textContent=`Start "${name}"`;
+  try{const m=await (await fetch("/api/maintenance")).json();const due=m.tasks.filter(x=>x.left<=0).map(x=>x.task);
+    $("chkwarn").textContent=due.length?"Maintenance due: "+due.join(", "):""}catch(e){}
+  const upd=()=>go.disabled=!cks.every(c=>c.checked);
+  const done=v=>{cks.forEach(c=>c.onchange=null);go.onclick=no.onclick=d.oncancel=null;d.close();res(v)};
+  cks.forEach(c=>c.onchange=upd);go.onclick=()=>done(true);no.onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false)};
+  d.showModal();
+})}
+const fmtMin=s=>s==null?"":eta(Math.round(s/60));
+const act=(url,body)=>post(url,body,true).then(async r=>{const j=await r.json();if(!r.ok)toast(j.error||"Failed",true);return r.ok?j:null}).catch(()=>{toast("Could not reach the dashboard server",true);return null});
+$("qbtn").addEventListener("click",async()=>{
+  if(!cur)return;const j=await act("/api/queue/add",{id:cur.id,plate:curPlate,name:cur.name});
+  if(j){msg("Added to the queue.");toast("Added to the queue");loadQueue();loadLib()}});
+let qData=null;
+async function loadQueue(){try{qData=await (await fetch("/api/queue")).json();renderQueue()}catch(e){}}
+const atTime=ms=>{const d=new Date(ms);return d.toDateString()===new Date().toDateString()?hhmm(d):day(d)+" "+hhmm(d)};
+function renderQueue(){   // order + progress: the running print, then each waiting one with the earliest time it could be done
+  if(!qData)return;const q=qData,p=last;
+  const run=p&&p.online&&["printing","paused","preparing","finishing"].includes(p.state);
+  let t=Date.now()+(run&&p.minutes_left>0?p.minutes_left*60000:0),known=true,total=0;
+  const pct=run&&p.progress!=null?Math.round(p.progress):0;
+  const now=run?`<li class="qi qnow"><span class="qn">Now</span><div class="rt"><div class="rn">${esc(nice(p.job||"Current print"))}</div>
+    <div class="qbar"><i style="transform:scaleX(${(pct/100).toFixed(3)})"></i></div>
+    <div class="rd">${pct}%${p.minutes_left>0?`, done at ${atTime(t)}`:""}</div></div></li>`:"";
+  const items=q.map((x,i)=>{
+    if(x.seconds){t+=x.seconds*1000;total+=x.seconds}else known=false;
+    return `<li class="qi${i?"":" qnext"}"><span class="qn num">${i+1}</span><img class="thumb" src="/api/archive/${x.aid}/plate/${x.plate}.png" alt="">
+      <div class="rt"><div class="rn">${esc(nice(x.name))}</div><div class="rd">${fmtMin(x.seconds)||"time unknown"}${x.weight_g?", "+x.weight_g.toFixed(1)+" g":""}</div>
+        ${known&&x.seconds?`<div class="qwhen num">${i||run?"Done at the earliest ":"Done "}${atTime(t)}${i||run?"":" if started now"}</div>`:""}</div>
+      <div class="rbtns">${i?`<button class="btn icon ghost" type="button" data-qup="${x.qid}" title="Move up" aria-label="Move up">${I("up",16)}</button>`:""}
+      <button class="btn ghost" type="button" data-qrm="${x.qid}">Remove</button>
+      ${i===0?`<button class="btn primary" type="button" data-qgo="${x.qid}|${x.aid}"${printerBusy?" disabled":""}>Start</button>`:""}</div></li>`}).join("");
+  $("qcount").textContent=q.length?q.length+" waiting":"";
+  setHtml($("queue"),q.length?`<ol class="qline">${now}${items}</ol>
+    <div class="qsum"><div><b>${total?eta(Math.round(total/60)):"–"}</b><span class="label">printing in the queue</span></div>
+    ${known&&total?`<div><b class="num">${atTime(t)}</b><span class="label">all done at the earliest</span></div>`:""}</div>`
+    :(run?`<ol class="qline">${now}</ol>`:"")+'<p class="empty">Nothing waiting. Prepare a file above and press Add to queue, or pick one from the library.</p>')}
+$("queue").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.qup){await act("/api/queue/up",{qid:+b.dataset.qup});loadQueue()}
+  else if(b.dataset.qrm){await act("/api/queue/remove",{qid:+b.dataset.qrm});loadQueue()}
+  else if(b.dataset.qgo){const [qid,aid]=b.dataset.qgo.split("|");const j=await act("/api/archive/load",{id:aid});if(j)adopt(j,+qid)}});
+let libData=null,libSel=null;
+async function loadLib(){try{libData=await (await fetch("/api/archive")).json();renderLib()}catch(e){}}
+function renderLib(){   // thumbnails of every plate ever sent; the picked one large with its details and actions
+  const a=libData||[];$("libcount").textContent=a.length?a.length+(a.length===1?" file":" files"):"";
+  if(!a.length){setHtml($("lib"),'<p class="empty">Every print you send from here is kept so you can print it again.</p>');return}
+  const s=a.find(x=>x.id===libSel)||a[0];libSel=s.id;
+  const pic=x=>`/api/archive/${x.id}/plate/${x.plate}.png`;
+  setHtml($("lib"),`<div class="ldet"><img src="${pic(s)}" alt="Plate picture of ${esc(nice(s.name))}">
+    <div class="ldside"><div class="ldname">${esc(nice(s.name))}</div>
+      <dl class="ldfacts"><div><dt>Print time</dt><dd>${fmtMin(s.seconds)||"–"}</dd></div><div><dt>Filament</dt><dd>${s.weight_g?s.weight_g.toFixed(1)+" g":"–"}</dd></div>
+        <div><dt>Printed</dt><dd>${s.prints} ${s.prints===1?"time":"times"}</dd></div><div><dt>${s.last_printed?"Last printed":"Added"}</dt><dd>${day(new Date((s.last_printed||s.added)*1000))}</dd></div></dl>
+      <div class="ctl"><button class="btn" type="button" data-lload="${s.id}">Reprint</button><button class="btn ghost" type="button" data-lq="${s.id}|${s.plate}">Add to queue</button><button class="btn ghost" type="button" data-ldel="${s.id}">Delete</button></div></div></div>
+    <ul class="sheet">${a.map(x=>`<li><button class="pic" type="button" data-lsel="${x.id}" aria-pressed="${x.id===s.id}"><img src="${pic(x)}" alt="" loading="lazy"><span class="cap">${esc(nice(x.name))}</span><span class="meta">${fmtMin(x.seconds)}${x.prints?", "+x.prints+"x":""}</span></button></li>`).join("")}</ul>`)}
+$("lib").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.lsel){libSel=b.dataset.lsel;renderLib();return}
+  if(b.dataset.lload){const j=await act("/api/archive/load",{id:b.dataset.lload});if(j)adopt(j)}
+  else if(b.dataset.lq){const [id,pl]=b.dataset.lq.split("|");const j=await act("/api/archive/load",{id});
+    if(j&&await act("/api/queue/add",{id:j.id,plate:+pl,name:j.name})){toast("Added to the queue");loadQueue()}}
+  else if(b.dataset.ldel&&await ask("Delete from the library?","The file is removed from the library and the queue.","Delete")){await act("/api/archive/delete",{id:b.dataset.ldel});loadLib();loadQueue()}});
+async function loadStats(){
+  try{const [s,m]=await Promise.all([fetch("/api/stats").then(r=>r.json()),fetch("/api/maintenance").then(r=>r.json())]);
+    maintDue=m.tasks.filter(x=>x.left<=0).map(x=>x.task);
+    maintNext=m.tasks.filter(x=>x.left>0).sort((a,b)=>a.left-b.left)[0]||null;
+    if(last)$("sline").innerHTML=statusLine(last);
+    if(document.activeElement&&document.activeElement.id==="price")return;   // do not rebuild while typing
+    setHtml($("stats"),`<div class="nums"><div><b>${s.prints}</b><span class="label">prints</span></div><div><b>${s.success_pct==null?"–":s.success_pct+"%"}</b><span class="label">finished</span></div>
+      <div><b>${s.hours} h</b><span class="label">printing</span></div><div><b>${s.grams} g</b><span class="label">filament</span></div><div><b>${s.cost.toFixed(2)}</b><span class="label">filament cost</span></div></div>
+      <div class="small">${s.finished} finished, ${s.failed} failed, ${s.stopped} stopped. Filament and cost count finished prints sent from this dashboard.</div>
+      <div class="small" style="display:flex;align-items:center;gap:10px;margin-top:4px"><label for="price">Price per kg</label><input id="price" class="inp price num" type="number" min="0" step="0.5" value="${s.price_per_kg}"></div>`);
+    $("price").onchange=async e=>{await act("/api/settings/price",{price:+e.target.value});e.target.blur();loadStats()};
+    setHtml($("maint"),`<ul class="list">${m.tasks.map(x=>`<li class="row">
+      <div class="rt"><div class="rn">${esc(x.task)}</div><div class="rd"><span class="${x.left<=0?"due":""}">${x.left<=0?"Due now ("+(-x.left)+" h over)":"Due in "+x.left+" h"}</span>, every <a href="#" data-mev="${esc(x.task)}|${x.every}">${x.every} h</a></div></div>
+      <div class="rbtns"><button class="btn${x.left<=0?" primary":" ghost"}" type="button" data-mdone="${esc(x.task)}">Done</button></div></li>`).join("")}</ul>
+      <div class="small">The printer has run ${m.hours} h in total. The intervals are suggestions: click one to change it.</div>`)
+  }catch(e){}}
+$("maint").addEventListener("click",async e=>{
+  const d=e.target.closest("[data-mdone]"),v=e.target.closest("[data-mev]");
+  if(d){await act("/api/maintenance/done",{task:d.dataset.mdone});toast("Marked as done");loadStats()}
+  else if(v){e.preventDefault();const [task,cur2]=v.dataset.mev.split("|");const n=await ask("Change the interval",task+": remind me every how many print hours?","Save",cur2);
+    if(n&&+n>0){await act("/api/maintenance/every",{task,every:+n});loadStats()}}});
+
+// ---- backdrop: the last picture the camera AI checked (real printer view); warm grey until there is one ----
+let bgSrc=null;
+function backdrop(src){if(src===bgSrc)return;bgSrc=src;const im=new Image();
+  im.onload=()=>{const b=$("bgimg");b.classList.remove("on");setTimeout(()=>{b.src=im.src;b.classList.add("on")},b.getAttribute("src")?400:0)};im.src=src}
+backdrop("/api/spaghetti/last.jpg?t=start");
+
+// ---- start ----
+loadHistory().then(tick);setInterval(tick,3000);setInterval(loadHistory,15000);
+loadQueue();loadLib();loadStats();setInterval(()=>{loadQueue();loadStats()},15000);
+</script>
+<script>(function(){var t=Date.now();document.addEventListener('visibilitychange',function(){if(document.hidden){t=Date.now()}else if(Date.now()-t>5000){location.reload()}})})();</script>
+</body></html>

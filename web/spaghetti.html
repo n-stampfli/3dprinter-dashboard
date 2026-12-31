@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" class="tone-warm">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera AI picture</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/design/tokens.css">
+<style>
+  /* Design tokens: design/tokens.css. The picture itself is the content, text small around it. */
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text)}
+  main{max-width:1100px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:14px}
+  h1{margin:0;font:600 var(--t-head)/var(--lh-head) var(--font-display);letter-spacing:var(--track-title)}
+  #text{margin:0;font-size:15px;line-height:1.5}
+  #upd{margin:0;color:var(--text-2);font-size:var(--t-small);font-variant-numeric:tabular-nums}
+  img{display:block;max-width:100%;border-radius:var(--r-inner);background:var(--surface-2)}
+  .st{display:inline-flex;align-items:center;gap:8px}.st i{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
+  .st.bad i{background:var(--danger)}.st.ok i{background:var(--ok)}
+  nav{display:flex;gap:20px;font-size:14px}
+  a{color:var(--ice-text);text-decoration:none}a:hover{text-decoration:underline}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Camera AI: last checked picture</h1>
+<p id="text">Loading</p>
+<img id="img" alt="Last picture the camera AI checked" hidden>
+<p id="upd"></p>
+<nav><a href="/">Back to dashboard</a><a href="#" onclick="location.reload();return false">Reload</a></nav>
+</main>
+<script>
+const hms=sec=>new Date(sec*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let shown=null;
+async function tick(){
+  const text=document.getElementById("text"),upd=document.getElementById("upd"),img=document.getElementById("img");
+  try{
+    const ps=await (await fetch("/api/status",{cache:"no-store"})).json();
+    const p=ps[0]||{}, s=p.spaghetti;
+    const now="Updated at "+hms(Date.now()/1000)+(p.updated?", printer report from "+hms(p.updated):"")+".";
+    if(!s||!s.enabled){text.textContent="Camera AI is off.";upd.textContent=now;img.hidden=true;return}
+    if(!s.checked){
+      text.textContent="No picture checked yet."+(p.state?" Printer: "+p.state+(p.stage?", "+p.stage:"")+".":"");
+      upd.textContent=now;img.hidden=true;return;
+    }
+    const cls=s.alert||s.blind||s.verdict==="failed"?"bad":(s.verdict==="ok"?"ok":"");
+    text.innerHTML=`<span class="st ${cls}"><i></i>${esc(s.verdict)}${s.confidence==null?"":" ("+Math.round(s.confidence*100)+"%)"}</span> at ${hms(s.checked)}${s.reason?". "+esc(s.reason):""}${s.blind?". The camera cannot see the print":""}${s.error?". Last error: "+esc(s.error):""}.`;
+    upd.textContent=now;
+    if(shown!==s.checked){shown=s.checked;img.src="/api/spaghetti/last.jpg?t="+s.checked;img.hidden=false}
+  }catch(e){upd.textContent="Dashboard not reachable, retrying (at "+hms(Date.now()/1000)+")."}
+}
+tick();setInterval(tick,5000);
+</script>
+</body>
+</html>

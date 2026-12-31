@@ -1,0 +1,13 @@
+/target/
+# local settings with the printer's access code
+.env
+*.db
+data/
+uploads/
+archive/
+spaghetti/
+pill_push.json*
+__pycache__/
+*.pyc
+firmware/**/secrets.h
+firmware/**/build/

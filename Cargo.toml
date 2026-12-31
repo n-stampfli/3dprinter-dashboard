@@ -1,0 +1,25 @@
+[package]
+name = "printer-dashboard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[dependencies]
+constant_time_eq = "=0.4.2"
+md-5 = "=0.10.6"
+miniz_oxide = { version = "=0.8.9", features = ["std"] }
+# SO_PEERCRED for the agent socket (std's peer_cred is not stable yet); no unsafe in our own code.
+rustix = { version = "=1.1.2", default-features = false, features = ["std", "net"] }
+rusqlite = { version = "=0.37.0", default-features = false, features = ["bundled"] }
+# The cryptography for rustls: ring (small, no cmake needed).
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+tz-rs = "=0.7.3"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+strip = true
+panic = "unwind"
